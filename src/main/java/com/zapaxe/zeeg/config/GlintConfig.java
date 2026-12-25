@@ -2,6 +2,7 @@ package com.zapaxe.zeeg.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.zapaxe.zeeg.GlintComponent;
 import com.zapaxe.zeeg.ZEEG;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,6 +12,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 public class GlintConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -239,6 +244,49 @@ public class GlintConfig {
             if (nc.name.equals(customName)) return nc;
         }
         return null;
+    }
+
+    /**
+     * Resolves the explicit glint color configured for an item stack through a
+     * data component, a named color, or an item-color entry. Returns {@code null}
+     * when the stack has no explicit override and the global color should be used.
+     * Array layout: red, green, blue, strength, rainbow (0/1), speed, cycleMode, red2, green2, blue2.
+     */
+    public static int[] resolveItemColor(ItemStack stack) {
+        int r = -1, g = -1, b = -1, s = 255, spd = 25, mode = 0, r2 = 255, g2 = 255, b2 = 255;
+        boolean rainbow = false;
+        if (stack != null && !stack.isEmpty()) {
+            GlintComponent comp = stack.get(GlintComponent.TYPE);
+            if (comp != null) {
+                r = comp.r(); g = comp.g(); b = comp.b(); s = comp.strength();
+                mode = comp.cycleMode(); spd = comp.speed();
+                r2 = comp.r2(); g2 = comp.g2(); b2 = comp.b2();
+                rainbow = (mode == 1);
+            }
+            Component customName = stack.get(DataComponents.CUSTOM_NAME);
+            if (customName != null) {
+                String name = customName.getString();
+                NamedColor match = matchName(name);
+                if (match != null) {
+                    r = match.getRed(); g = match.getGreen(); b = match.getBlue(); s = match.getStrength();
+                    rainbow = match.isRainbow(); spd = match.getRainbowSpeed(); mode = match.getCycleMode();
+                    r2 = match.getRed2(); g2 = match.getGreen2(); b2 = match.getBlue2();
+                }
+            }
+            if (r == -1) {
+                String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                ItemColor itemMatch = matchItem(itemId);
+                if (itemMatch != null) {
+                    r = itemMatch.getRed(); g = itemMatch.getGreen(); b = itemMatch.getBlue(); s = itemMatch.getStrength();
+                    rainbow = itemMatch.isRainbow(); spd = itemMatch.getRainbowSpeed(); mode = itemMatch.getCycleMode();
+                    r2 = itemMatch.getRed2(); g2 = itemMatch.getGreen2(); b2 = itemMatch.getBlue2();
+                }
+            }
+        }
+        if (r == -1) {
+            return null;
+        }
+        return new int[]{r, g, b, s, rainbow ? 1 : 0, spd, mode, r2, g2, b2};
     }
 
     private static final Set<String> warnedItems = new HashSet<>();

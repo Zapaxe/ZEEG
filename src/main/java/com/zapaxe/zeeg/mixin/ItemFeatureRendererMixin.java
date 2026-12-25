@@ -15,7 +15,6 @@ public class ItemFeatureRendererMixin {
     )
     private void zeeg$setGlintColorOnRender(
         ItemFeatureRenderer.Submit submit,
-        boolean outline,
         CallbackInfo ci
     ) {
         int[] color = ZeegRenderHooks.ITEM_SUBMIT_COLORS.get(submit);
@@ -32,7 +31,6 @@ public class ItemFeatureRendererMixin {
     )
     private void zeeg$clearGlintColorOnRender(
         ItemFeatureRenderer.Submit submit,
-        boolean outline,
         CallbackInfo ci
     ) {
         ZeegRenderHooks.GLINT_COLOR.remove();

@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.12'
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
     id 'maven-publish'
 }
 
@@ -16,6 +16,8 @@ tasks.withType(AbstractArchiveTask).configureEach {
         mcVer = "26.1.x"
     } else if (mcVer.startsWith("26.2")) {
         mcVer = "26.2.x"
+    } else if (mcVer.startsWith("26.3")) {
+        mcVer = "26.3.x"
     }
     archiveVersion = "${project.mod_version}-${mcVer}"
 }
@@ -29,7 +31,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    compileOnly "maven.modrinth:modmenu:18.0.0-alpha.8"
+    compileOnly "maven.modrinth:modmenu:21.0.2"
 }
 
 processResources {

@@ -4,6 +4,7 @@
     "package": "com.zapaxe.zeeg.mixin",
     "compatibilityLevel": "JAVA_25",
     "client": [
+        "EquipmentLayerRendererMixin",
         "ItemSubmitMixin",
         "ItemFeatureRendererMixin",
         "ItemModelManagerMixin",

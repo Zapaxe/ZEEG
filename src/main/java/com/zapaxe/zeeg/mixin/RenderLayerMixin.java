@@ -2,7 +2,6 @@ package com.zapaxe.zeeg.mixin;
 
 import com.zapaxe.zeeg.ZeegRenderHooks;
 import com.zapaxe.zeeg.config.GlintConfig;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -32,19 +31,27 @@ public class RenderLayerMixin {
         return new float[]{r, g, b};
     }
 
+    @Unique
+    private static boolean zeeg$isGlint(RenderType type) {
+        if (type.pipeline().getShaderDefines().flags().contains("GLINT")) {
+            return true;
+        }
+        return type.pipeline().getLocation().getPath().contains("glint");
+    }
+
     @Redirect(
         method = "writeDynamicTransforms",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"
+            target = "Lnet/minecraft/client/renderer/DynamicGpuData;writeTransform(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"
         )
     )
-    private com.mojang.blaze3d.buffers.GpuBufferSlice zeeg$modifyColorModulator(
-        net.minecraft.client.renderer.DynamicUniforms uniforms,
+    private com.mojang.renderpearl.api.buffers.GpuBufferSlice zeeg$modifyColorModulator(
+        net.minecraft.client.renderer.DynamicGpuData uniforms,
         org.joml.Matrix4f modelView,
         org.joml.Matrix4f textureTransform
     ) {
-        if (((RenderType) (Object) this).pipeline() != RenderPipelines.GLINT) {
+        if (!zeeg$isGlint((RenderType) (Object) this)) {
             return uniforms.writeTransform(modelView, textureTransform);
         }
         int[] color = ZeegRenderHooks.GLINT_COLOR.get();
@@ -81,11 +88,13 @@ public class RenderLayerMixin {
             g = color[1] / 255.0f;
             b = color[2] / 255.0f;
         }
-        float a = color.length > 3 ? color[3] / 255.0f : 1.0f;
-        
-        org.joml.Vector4f colorModulator = new org.joml.Vector4f(r, g, b, a);
-        org.joml.Vector3f noOffset = new org.joml.Vector3f(0f, 0f, 0f);
-        return uniforms.writeTransform(modelView, colorModulator, noOffset, textureTransform);
+        // The item/entity shaders apply ColorModulator to the base texture. Keep it white so the
+        // item itself is untouched, and smuggle the glint tint through ModelOffset, which those
+        // shaders do not use. ShaderLoaderMixin feeds ModelOffset.rgb into the glint term only.
+        float strength = color.length > 3 ? color[3] / 255.0f : 1.0f;
+        org.joml.Vector4f white = new org.joml.Vector4f(1f, 1f, 1f, 1f);
+        org.joml.Vector3f glintTint = new org.joml.Vector3f(r * strength, g * strength, b * strength);
+        return uniforms.writeTransform(modelView, white, glintTint, textureTransform);
     }
 
     @Inject(
@@ -94,7 +103,7 @@ public class RenderLayerMixin {
         cancellable = true
     )
     private void zeeg$disableGlintConsolidation(CallbackInfoReturnable<Boolean> cir) {
-        if (((RenderType) (Object) this).pipeline() == RenderPipelines.GLINT) {
+        if (zeeg$isGlint((RenderType) (Object) this)) {
             cir.setReturnValue(false);
         }
     }
